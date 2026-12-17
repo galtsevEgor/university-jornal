@@ -1,5 +1,5 @@
-import { IsString, IsArray, IsEnum } from 'class-validator'
-import { DayOfWeekEnum } from 'prisma/__generated__'
+import { IsString, IsArray, IsEnum } from 'class-validator';
+import { DayOfWeekEnum } from 'prisma/__generated__';
 
 export class CreateScheduleDto {
   @IsString()

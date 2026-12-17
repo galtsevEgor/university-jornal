@@ -24,7 +24,7 @@ export class AuthService {
     const isExist = await this.userService.findByEmail(dto.email);
 
     if (isExist) {
-      throw new ConflictException('User exist!, use other email');
+      throw new ConflictException('User already exists');
     }
 
     const newUser = await this.userService.create(
@@ -44,13 +44,13 @@ export class AuthService {
     const user = await this.userService.findByEmail(dto.email);
 
     if (!user || !user.password) {
-      throw new NotFoundException('User not found, tre again');
+      throw new NotFoundException('User not found');
     }
 
     const isValidPassword = await verify(user.password, dto.password);
 
     if (!isValidPassword) {
-      throw new UnauthorizedException('password is not correct');
+      throw new UnauthorizedException('Invalid password');
     }
 
     return this.saveSession(req, user);
@@ -61,16 +61,13 @@ export class AuthService {
       req.session.destroy((err) => {
         if (err) {
           return reject(
-            new InternalServerErrorException(
-              'Session is end or server have problem',
-            ),
+            new InternalServerErrorException('Failed to destroy session'),
           );
         }
+
+        res.clearCookie(this.configService.getOrThrow<string>('SESSION_NAME'));
+        resolve();
       });
-
-      res.clearCookie(this.configService.getOrThrow<string>('SESSION_NAME'));
-
-      resolve()
     });
   }
 
@@ -81,11 +78,12 @@ export class AuthService {
       req.session.save((err) => {
         if (err) {
           return reject(
-            new InternalServerErrorException("Session doesn't saved"),
+            new InternalServerErrorException('Session could not be saved'),
           );
         }
 
-        resolve({ user });
+        const { password: _password, ...safeUser } = user;
+        resolve({ user: safeUser });
       });
     });
   }

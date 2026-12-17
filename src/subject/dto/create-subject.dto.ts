@@ -1,5 +1,5 @@
 import { IsEnum, IsNotEmpty, IsString } from 'class-validator';
-import { SubjectTypeEnum } from 'prisma/__generated__'
+import { SubjectTypeEnum } from 'prisma/__generated__';
 
 export class CreateSubjectDto {
   @IsString()

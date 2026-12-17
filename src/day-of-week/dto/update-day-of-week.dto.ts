@@ -1,6 +1,12 @@
-import { Type } from 'class-transformer'
-import { IsEnum, IsOptional, IsArray, ValidateNested, IsString } from 'class-validator'
-import { DayOfWeekEnum } from 'prisma/__generated__'
+import { Type } from 'class-transformer';
+import {
+  IsEnum,
+  IsOptional,
+  IsArray,
+  ValidateNested,
+  IsString,
+} from 'class-validator';
+import { DayOfWeekEnum } from 'prisma/__generated__';
 
 class LessonDto {
   @IsString()

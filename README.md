@@ -4,6 +4,8 @@
 
 **REST API backend for academic groups, alternating even/odd week timetables, Redis-backed sessions and role-based access control**
 
+[![CI](https://github.com/galtsevEgor/university-jornal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/galtsevEgor/university-jornal/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-194C3F?style=flat-square)](LICENSE)
 ![NestJS 10](https://img.shields.io/badge/NestJS-10-194C3F?style=flat-square&logo=nestjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-181715?style=flat-square&logo=typescript&logoColor=white)
 ![Prisma 5](https://img.shields.io/badge/Prisma-5.22-181715?style=flat-square&logo=prisma&logoColor=white)
@@ -23,24 +25,29 @@
 
 ## Key Capabilities
 
-- **Session Authentication & Security:** Stateful sessions powered by `express-session` and `connect-redis` over `ioredis` with `HttpOnly` signed cookies (`cookie-parser`), global `ValidationPipe({ transform: true })`, CORS configuration and `argon2` password hashing (`src/auth/`).
-- **RBAC Building Blocks:** Custom `@Authorization(...roles)` decorator combining `AuthGuard` (validates `session.userId` and attaches `request.user`) and `RolesGuard` supporting `STUDENT`, `TEACHER`, `MODERATOR` and `ADMIN` roles (`src/auth/guard/`, `src/auth/decorators/`). Note: individual resource routes currently expose endpoints directly during development; apply `@Authorization(...)` per route as access rules tighten.
+- **Session Authentication & Security:** Stateful sessions powered by `express-session` and `connect-redis` over `ioredis` with `HttpOnly` signed cookies (`cookie-parser`), global `ValidationPipe({ transform: true })`, CORS configuration and `argon2` password hashing (`src/auth/`). User responses omit password hashes.
+- **Role-Based Access Control (RBAC):** Custom `@Authorization(...roles)` decorator combining `AuthGuard` (validates `session.userId` and attaches `request.user`) and `RolesGuard` supporting `STUDENT`, `TEACHER`, `MODERATOR` and `ADMIN` roles (`src/auth/guard/`, `src/auth/decorators/`). All resource controllers enforce session authentication for reads and role-restricted writes.
+- **OpenAPI / Swagger Documentation:** Interactive API specification exposed at `/docs` via `@nestjs/swagger` with cookie auth scheme (`session`).
 - **Alternating-Week Timetable Schema:** Each `Group` links 1:1 to a `Schedule` containing six `DayOfWeek` buckets (`MONDAY` - `SATURDAY`), ordered `Lesson` slots (`position`) and `evenWeek` / `oddWeek` relations to `SubjectInstance` records (`isPermanent` flag + `LECTURE`, `LAB`, `PRACTICE` subject types).
 
 ---
 
-## API Endpoints
+## API Endpoints & RBAC Matrix
 
-| Module | Endpoints | Notes |
-| --- | --- | --- |
-| `auth` | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout` | Creates/verifies credential users and manages Redis session cookies |
-| `users` | `GET /users` | Lists user records via `UserService` |
-| `group` | `GET /group`, `GET /group/:id`, `POST /group`, `PATCH /group/:id`, `DELETE /group/:id` | Manages student groups and associated schedule data |
-| `schedule` | `GET /schedule/:id` | Retrieves schedule details by identifier |
-| `day-of-week` | `GET /day-of-week/:scheduleId`, `GET /day-of-week/day/:id` | Reads daily timetable buckets for a schedule |
-| `lesson` | `GET /lesson/:lessonId`, `GET /lesson/day/:dayId`, `PUT /lesson/:lessonId`, `DELETE /lesson/:lessonId` | Reads, updates or deletes ordered lesson slots |
-| `subject` | `GET /subject`, `GET /subject/:id`, `POST /subject`, `PATCH /subject/:id`, `DELETE /subject/:id` | CRUD for subjects (`LECTURE`, `LAB`, `PRACTICE`) linked to teachers |
-| `subject-instance` | `GET /subject-instance`, `GET /subject-instance/:id`, `POST /subject-instance`, `PATCH /subject-instance/:id`, `DELETE /subject-instance/:id` | CRUD for alternating even/odd week lesson assignments |
+| Module | Endpoints | Access Policy | Notes |
+| --- | --- | --- | --- |
+| `auth` | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout` | Public | Creates/verifies credential users and manages Redis session cookies |
+| `users` | `GET /users` | `ADMIN`, `MODERATOR` | Lists users with password hashes excluded |
+| `group` | `GET /group`, `GET /group/:id` | Authenticated | Reads student groups and associated schedule data |
+| `group` | `POST /group`, `PATCH /group/:id`, `DELETE /group/:id` | `ADMIN`, `MODERATOR` | Creates, updates or removes student groups |
+| `schedule` | `GET /schedule/:id` | Authenticated | Retrieves schedule details by identifier |
+| `day-of-week` | `GET /day-of-week/day/:id`, `GET /day-of-week/:scheduleId` | Authenticated | Reads daily timetable buckets for a schedule |
+| `lesson` | `GET /lesson/day/:dayId`, `GET /lesson/:lessonId` | Authenticated | Reads ordered lesson slots |
+| `lesson` | `PUT /lesson/:lessonId`, `DELETE /lesson/:lessonId` | `ADMIN`, `MODERATOR`, `TEACHER` | Updates or clears ordered lesson slots |
+| `subject` | `GET /subject`, `GET /subject/:id` | Authenticated | Reads subjects (`LECTURE`, `LAB`, `PRACTICE`) |
+| `subject` | `POST /subject`, `PATCH /subject/:id`, `DELETE /subject/:id` | `ADMIN`, `MODERATOR` | Creates, updates or deletes subjects |
+| `subject-instance` | `GET /subject-instance`, `GET /subject-instance/:id` | Authenticated | Reads alternating even/odd week lesson assignments |
+| `subject-instance` | `POST /subject-instance`, `PATCH /subject-instance/:id`, `DELETE /subject-instance/:id` | `ADMIN`, `MODERATOR`, `TEACHER` | Manages alternating even/odd week lesson assignments |
 
 ---
 
@@ -64,12 +71,15 @@ npx prisma migrate deploy
 npm run start:dev
 ```
 
-Additional scripts from `package.json`:
+Once running, OpenAPI / Swagger docs are available at `http://localhost:<APPLICATION_PORT>/docs`.
+
+Additional verification scripts from `package.json`:
 
 ```sh
-npm run build
-npm run lint
+npm run prisma:generate
+npm run lint:check
 npm test
+npm run build
 ```
 
 > Default infrastructure containers in `docker-compose.yml` bind PostgreSQL on `5433` (mapped to container `5432`) and Redis on `6379`. Update `ALLOWED_ORIGIN` and secret values in `.env` before non-local deployment.

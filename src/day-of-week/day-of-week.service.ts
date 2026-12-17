@@ -1,7 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateDayOfWeekDto } from './dto/create-day-of-week.dto';
-import { UpdateDayOfWeekDto } from './dto/update-day-of-week.dto';
 import { LessonService } from 'src/lesson/lesson.service';
 
 @Injectable()
@@ -34,7 +33,7 @@ export class DayOfWeekService {
   public async findAllForSchedule(scheduleId: string) {
     return await this.prismaService.dayOfWeek.findMany({
       where: { scheduleId },
-      include: { 
+      include: {
         lessons: {
           include: {
             evenWeek: {
@@ -49,7 +48,7 @@ export class DayOfWeekService {
             },
           },
         },
-       },
+      },
     });
   }
 
@@ -63,24 +62,4 @@ export class DayOfWeekService {
     }
     return day;
   }
-
-  // пока не надо
-
-  // public async update(id: string, data: UpdateDayOfWeekDto) {
-  //   const day = await this.prismaService.dayOfWeek.findUnique({
-  //     where: { id },
-  //   });
-  //   if (!day) {
-  //     throw new NotFoundException(`Day with ID "${id}" not found`);
-  //   }
-
-  //   // Обновление данных дня недели
-  //   return await this.prismaService.dayOfWeek.update({
-  //     where: { id },
-  //     data: {
-  //       ...data,
-  //       // Можно добавить логику обновления уроков, если это необходимо
-  //     },
-  //   });
-  // }
 }

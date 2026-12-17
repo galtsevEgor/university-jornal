@@ -1,7 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from 'src/prisma/prisma.service'
-import { CreateSubjectDto } from './dto/create-subject.dto'
-import { UpdateSubjectDto } from './dto/update-subject.dto'
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { CreateSubjectDto } from './dto/create-subject.dto';
+import { UpdateSubjectDto } from './dto/update-subject.dto';
 
 @Injectable()
 export class SubjectService {
@@ -12,8 +16,10 @@ export class SubjectService {
       where: { id: dto.teacherId },
     });
 
-    if(!(teacher.role === "TEACHER")) {
-      throw new BadRequestException("Teacher does't exist or it's not teacher")
+    if (!teacher || teacher.role !== 'TEACHER') {
+      throw new BadRequestException(
+        'Teacher not found or user is not a teacher',
+      );
     }
 
     return await this.prismaService.subject.create({
@@ -29,14 +35,14 @@ export class SubjectService {
 
   async findAll() {
     return await this.prismaService.subject.findMany({
-      include: { teacher: { select: { id: true, displayName: true} } },
+      include: { teacher: { select: { id: true, displayName: true } } },
     });
   }
 
   async findOne(id: string) {
     const subject = await this.prismaService.subject.findUnique({
       where: { id },
-      include: { teacher: { select: { id: true, displayName: true} } },
+      include: { teacher: { select: { id: true, displayName: true } } },
     });
     if (!subject) {
       throw new NotFoundException(`Subject with ID "${id}" not found`);

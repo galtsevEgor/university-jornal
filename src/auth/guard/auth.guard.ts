@@ -13,11 +13,14 @@ export class AuthGuard implements CanActivate {
   public async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
 
-    if (typeof request.session.userId === 'undefined') {
+    if (!request.session?.userId) {
       throw new UnauthorizedException('User is unauthorized');
     }
 
     const user = await this.userService.findById(request.session.userId);
+    if (!user) {
+      throw new UnauthorizedException('User is unauthorized');
+    }
 
     request.user = user;
 

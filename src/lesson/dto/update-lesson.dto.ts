@@ -1,13 +1,13 @@
-import { IsArray, IsInt, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsOptional } from 'class-validator';
 
 export class UpdateLessonDto {
   @IsArray()
   @IsOptional()
-  subjectInstancesEven?: string[]; 
+  subjectInstancesEven?: string[];
 
   @IsArray()
   @IsOptional()
-  subjectInstancesOdd?: string[]; 
+  subjectInstancesOdd?: string[];
 
   isPermanent: boolean;
 }

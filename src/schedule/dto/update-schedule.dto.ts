@@ -1,6 +1,6 @@
-import { IsArray } from 'class-validator/types/decorator/typechecker/IsArray'
-import { IsEnum, IsNotEmpty } from 'class-validator'
-import { DayOfWeekEnum } from 'prisma/__generated__'
+import { IsArray } from 'class-validator/types/decorator/typechecker/IsArray';
+import { IsEnum, IsNotEmpty } from 'class-validator';
+import { DayOfWeekEnum } from 'prisma/__generated__';
 
 export class UpdateScheduleDto {
   @IsArray()

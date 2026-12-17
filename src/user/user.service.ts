@@ -1,4 +1,4 @@
-import {  AuthMethodEnum, UserRoleEnum } from 'prisma/__generated__';
+import { AuthMethodEnum, UserRoleEnum } from 'prisma/__generated__';
 import { PrismaService } from './../prisma/prisma.service';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { hash } from 'argon2';
@@ -7,8 +7,20 @@ import { hash } from 'argon2';
 export class UserService {
   public constructor(private readonly prismaService: PrismaService) {}
 
-  public async findMany () {
-    return await this.prismaService.user.findMany()
+  public async findMany() {
+    return await this.prismaService.user.findMany({
+      select: {
+        id: true,
+        email: true,
+        displayName: true,
+        picture: true,
+        role: true,
+        isVerified: true,
+        method: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
   }
 
   public async findById(id: string) {
@@ -22,7 +34,7 @@ export class UserService {
     });
 
     if (!user) {
-      throw new NotFoundException('User is not find');
+      throw new NotFoundException('User not found');
     }
 
     return user;
@@ -38,10 +50,6 @@ export class UserService {
       },
     });
 
-    // if (!user) {
-    //   throw new NotFoundException('User is not find');
-    // }
-
     return user;
   }
 
@@ -53,7 +61,6 @@ export class UserService {
     picture: string,
     method: AuthMethodEnum,
     isVerified: boolean,
-    
   ) {
     const user = await this.prismaService.user.create({
       data: {
@@ -69,7 +76,7 @@ export class UserService {
         accounts: true,
       },
     });
-    
-    return user
+
+    return user;
   }
 }

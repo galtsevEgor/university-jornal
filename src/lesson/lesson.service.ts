@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateLessonDto } from './dto/create-lesson.dto';
 import { UpdateLessonDto } from './dto/update-lesson.dto';
@@ -16,15 +20,17 @@ export class LessonService {
         },
       },
     });
-  
+
     if (!dayWithLesson) {
       throw new NotFoundException('Day of week not found');
     }
-    
+
     if (dayWithLesson.lessons.length > 0) {
-      throw new ConflictException('Lesson with this position already exists in this day');
+      throw new ConflictException(
+        'Lesson with this position already exists in this day',
+      );
     }
-  
+
     return this.prismaService.lesson.create({
       data: {
         position: createLessonDto.position,
@@ -32,17 +38,17 @@ export class LessonService {
       },
     });
   }
-  
+
   public async getLessonById(lessonId: string) {
     const lesson = await this.prismaService.lesson.findUnique({
-      where: {id: lessonId}
-    })
+      where: { id: lessonId },
+    });
     if (!lesson) {
       throw new NotFoundException(`Lesson not found`);
     }
 
-    return lesson
-  } 
+    return lesson;
+  }
 
   public async getLessonsByGroup(groupId: string) {
     return this.prismaService.lesson.findMany({
@@ -68,52 +74,59 @@ export class LessonService {
       orderBy: { position: 'asc' },
     });
   }
-  
-  // isPermanent не совсем корректо чтобы он был в subjectInstance 
+
   public async update(lessonId: string, updateLessonDto: UpdateLessonDto) {
     const existingLesson = await this.prismaService.lesson.findUnique({
       where: { id: lessonId },
     });
-    
+
     if (!existingLesson) {
       throw new NotFoundException('Lesson not found');
     }
-    
+
     return this.prismaService.$transaction(async (prisma) => {
       await prisma.subjectInstance.deleteMany({
         where: {
-          OR: [
-            { lessonEvenId: lessonId },
-            { lessonOddId: lessonId },
-          ],
+          OR: [{ lessonEvenId: lessonId }, { lessonOddId: lessonId }],
         },
       });
-  
-      const isPermanent = JSON.stringify(updateLessonDto.subjectInstancesEven) === JSON.stringify(updateLessonDto.subjectInstancesOdd);
-  
-      if (updateLessonDto.subjectInstancesEven && updateLessonDto.subjectInstancesEven.length > 0) {
-        const evenInstances = updateLessonDto.subjectInstancesEven.map(subjectId => ({
-          subjectId,
-          isPermanent,
-          lessonEvenId: lessonId,
-        }));
+
+      const isPermanent =
+        JSON.stringify(updateLessonDto.subjectInstancesEven) ===
+        JSON.stringify(updateLessonDto.subjectInstancesOdd);
+
+      if (
+        updateLessonDto.subjectInstancesEven &&
+        updateLessonDto.subjectInstancesEven.length > 0
+      ) {
+        const evenInstances = updateLessonDto.subjectInstancesEven.map(
+          (subjectId) => ({
+            subjectId,
+            isPermanent,
+            lessonEvenId: lessonId,
+          }),
+        );
         await prisma.subjectInstance.createMany({ data: evenInstances });
       }
-  
-      if (updateLessonDto.subjectInstancesOdd && updateLessonDto.subjectInstancesOdd.length > 0) {
-        const oddInstances = updateLessonDto.subjectInstancesOdd.map(subjectId => ({
-          subjectId,
-          isPermanent,
-          lessonOddId: lessonId,
-        }));
+
+      if (
+        updateLessonDto.subjectInstancesOdd &&
+        updateLessonDto.subjectInstancesOdd.length > 0
+      ) {
+        const oddInstances = updateLessonDto.subjectInstancesOdd.map(
+          (subjectId) => ({
+            subjectId,
+            isPermanent,
+            lessonOddId: lessonId,
+          }),
+        );
         await prisma.subjectInstance.createMany({ data: oddInstances });
       }
-  
+
       return this.getLessonWithSubjects(lessonId);
     });
   }
-  
-  
+
   public async getLessonWithSubjects(lessonId: string) {
     return this.prismaService.lesson.findUnique({
       where: { id: lessonId },
@@ -122,18 +135,14 @@ export class LessonService {
         oddWeek: true,
       },
     });
-  }  
-
+  }
 
   public async remove(lessonId: string) {
     await this.prismaService.subjectInstance.deleteMany({
       where: {
-        OR: [
-          { lessonEvenId: lessonId },
-          { lessonOddId: lessonId },
-        ],
+        OR: [{ lessonEvenId: lessonId }, { lessonOddId: lessonId }],
       },
-    });  
+    });
     return this.getLessonWithSubjects(lessonId);
   }
 }

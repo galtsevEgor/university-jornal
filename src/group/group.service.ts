@@ -4,28 +4,31 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from 'prisma/__generated__'
-import { UpdateGroupDto } from './dto/update-group.dto'
-import { AddGroupDto } from './dto/add-group.dto'
-import { ScheduleService } from 'src/schedule/schedule.service'
+import { Prisma } from 'prisma/__generated__';
+import { UpdateGroupDto } from './dto/update-group.dto';
+import { AddGroupDto } from './dto/add-group.dto';
+import { ScheduleService } from 'src/schedule/schedule.service';
 
 @Injectable()
 export class GroupService {
-  public constructor(private readonly prismaService: PrismaService, private readonly scheduleService: ScheduleService) {}
+  public constructor(
+    private readonly prismaService: PrismaService,
+    private readonly scheduleService: ScheduleService,
+  ) {}
 
-  public async findMany () {
-    return await this.prismaService.group.findMany() 
+  public async findMany() {
+    return await this.prismaService.group.findMany();
   }
 
   public async create({ name, students = [] }: AddGroupDto) {
     const existGroup = await this.prismaService.group.findUnique({
       where: { name },
     });
-  
+
     if (existGroup) {
       throw new BadRequestException('Group already exists');
     }
-  
+
     const group = await this.prismaService.group.create({
       data: {
         name,
@@ -34,11 +37,11 @@ export class GroupService {
         },
       },
     });
-  
+
     const schedule = await this.scheduleService.create({
       groupId: group.id,
     });
-  
+
     return { ...group, schedule };
   }
 
@@ -67,10 +70,13 @@ export class GroupService {
       ...dto,
       students: dto.students
         ? {
-          set: dto.students.map((student) => {
-            if (!student.id) throw new BadRequestException('Each student object must have an id');
-            return { id: student.id };
-          }),
+            set: dto.students.map((student) => {
+              if (!student.id)
+                throw new BadRequestException(
+                  'Each student object must have an id',
+                );
+              return { id: student.id };
+            }),
           }
         : undefined,
       schedule: dto.schedule
@@ -88,23 +94,23 @@ export class GroupService {
 
       return updatedGroup;
     } catch (error) {
-      console.error("Error updating group:", error);
+      console.error('Error updating group:', error);
       throw new Error('Failed to update group');
     }
   }
 
-  public async findById (id: string) {
+  public async findById(id: string) {
     const group = await this.prismaService.group.findUnique({
       where: { id },
       include: {
         students: true,
         schedule: true,
-    },
+      },
     });
     if (!group) {
       throw new NotFoundException(`Group not found`);
     }
 
-    return group
+    return group;
   }
 }

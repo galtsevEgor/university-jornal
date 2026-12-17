@@ -1,4 +1,4 @@
-import { IsArray, IsEnum, IsNotEmpty, IsOptional, IsString, ValidateNested } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsString } from 'class-validator';
 import { DayOfWeekEnum } from 'prisma/__generated__';
 
 export class CreateDayOfWeekDto {
@@ -10,7 +10,3 @@ export class CreateDayOfWeekDto {
   @IsNotEmpty()
   scheduleId: string;
 }
-
-
-
-

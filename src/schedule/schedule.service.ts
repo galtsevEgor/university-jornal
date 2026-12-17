@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { UpdateScheduleDto } from './dto/update-schedule.dto';
 import { DayOfWeekService } from 'src/day-of-week/day-of-week.service';
@@ -46,7 +42,7 @@ export class ScheduleService {
     const schedule = await this.prismaService.schedule.findUnique({
       where: { id },
       include: {
-        group: true, // вроде не обязательно
+        group: true,
         days: {
           include: {
             lessons: {
@@ -75,8 +71,7 @@ export class ScheduleService {
     return schedule;
   }
 
-  // пока не надо
-  public async update(id: string, dto: UpdateScheduleDto) {
+  public async update(id: string, _dto: UpdateScheduleDto) {
     const schedule = await this.prismaService.schedule.findUnique({
       where: { id },
       include: {
