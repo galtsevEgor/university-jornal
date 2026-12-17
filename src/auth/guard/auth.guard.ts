@@ -2,6 +2,7 @@ import {
   Injectable,
   CanActivate,
   ExecutionContext,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { UserService } from 'src/user/user.service';
@@ -17,7 +18,16 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('User is unauthorized');
     }
 
-    const user = await this.userService.findById(request.session.userId);
+    let user;
+    try {
+      user = await this.userService.findById(request.session.userId);
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw new UnauthorizedException('User is unauthorized');
+      }
+      throw error;
+    }
+
     if (!user) {
       throw new UnauthorizedException('User is unauthorized');
     }

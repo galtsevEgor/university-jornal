@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { UserRoleEnum } from 'prisma/__generated__';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateSubjectDto } from './dto/create-subject.dto';
 import { UpdateSubjectDto } from './dto/update-subject.dto';
@@ -16,7 +17,7 @@ export class SubjectService {
       where: { id: dto.teacherId },
     });
 
-    if (!teacher || teacher.role !== 'TEACHER') {
+    if (!teacher || teacher.role !== UserRoleEnum.TEACHER) {
       throw new BadRequestException(
         'Teacher not found or user is not a teacher',
       );
@@ -56,6 +57,16 @@ export class SubjectService {
     });
     if (!subject) {
       throw new NotFoundException(`Subject with ID "${id}" not found`);
+    }
+    if (dto.teacherId) {
+      const teacher = await this.prismaService.user.findUnique({
+        where: { id: dto.teacherId },
+      });
+      if (!teacher || teacher.role !== UserRoleEnum.TEACHER) {
+        throw new BadRequestException(
+          'Teacher not found or user is not a teacher',
+        );
+      }
     }
     return await this.prismaService.subject.update({
       where: { id },

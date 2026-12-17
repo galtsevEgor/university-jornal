@@ -1,7 +1,8 @@
 import { Body, Controller, Delete, Get, Param, Put } from '@nestjs/common';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
-import { UserRoleEnum } from 'prisma/__generated__';
+import { User, UserRoleEnum } from 'prisma/__generated__';
 import { Authorization } from 'src/auth/decorators/auth.decorator';
+import { Authorizated } from 'src/auth/decorators/authorizated.decorator';
 import { LessonService } from './lesson.service';
 import { UpdateLessonDto } from './dto/update-lesson.dto';
 
@@ -17,10 +18,16 @@ export class LessonController {
     return this.lessonService.getLessonsByDay(dayId);
   }
 
+  @Get('group/:groupId')
+  @Authorization()
+  async getLessonsByGroup(@Param('groupId') groupId: string) {
+    return this.lessonService.getLessonsByGroup(groupId);
+  }
+
   @Get(':lessonId')
   @Authorization()
-  async getLessonsById(@Param('lessonId') groupId: string) {
-    return this.lessonService.getLessonsByGroup(groupId);
+  async getLessonById(@Param('lessonId') lessonId: string) {
+    return this.lessonService.getLessonById(lessonId);
   }
 
   @Put(':lessonId')
@@ -32,8 +39,9 @@ export class LessonController {
   async update(
     @Param('lessonId') lessonId: string,
     @Body() updateLessonDto: UpdateLessonDto,
+    @Authorizated() user: User,
   ) {
-    return this.lessonService.update(lessonId, updateLessonDto);
+    return this.lessonService.update(lessonId, updateLessonDto, user);
   }
 
   @Delete(':lessonId')
@@ -42,7 +50,10 @@ export class LessonController {
     UserRoleEnum.MODERATOR,
     UserRoleEnum.TEACHER,
   )
-  async remove(@Param('lessonId') lessonId: string) {
-    return this.lessonService.remove(lessonId);
+  async remove(
+    @Param('lessonId') lessonId: string,
+    @Authorizated() user: User,
+  ) {
+    return this.lessonService.remove(lessonId, user);
   }
 }

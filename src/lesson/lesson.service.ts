@@ -1,8 +1,11 @@
 import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
-  ConflictException,
 } from '@nestjs/common';
+import { User, UserRoleEnum } from 'prisma/__generated__';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateLessonDto } from './dto/create-lesson.dto';
 import { UpdateLessonDto } from './dto/update-lesson.dto';
@@ -75,14 +78,70 @@ export class LessonService {
     });
   }
 
-  public async update(lessonId: string, updateLessonDto: UpdateLessonDto) {
+  public async update(
+    lessonId: string,
+    updateLessonDto: UpdateLessonDto,
+    actor: Pick<User, 'id' | 'role'>,
+  ) {
     const existingLesson = await this.prismaService.lesson.findUnique({
       where: { id: lessonId },
+      include: {
+        evenWeek: { include: { subject: true } },
+        oddWeek: { include: { subject: true } },
+      },
     });
 
     if (!existingLesson) {
       throw new NotFoundException('Lesson not found');
     }
+
+    if (actor.role === UserRoleEnum.TEACHER) {
+      const existingInstances = [
+        ...existingLesson.evenWeek,
+        ...existingLesson.oddWeek,
+      ];
+      const hasForeignInstance = existingInstances.some(
+        (instance) => instance.subject.teacherId !== actor.id,
+      );
+      if (hasForeignInstance) {
+        throw new ForbiddenException(
+          'Teachers can only modify lessons containing their own subjects',
+        );
+      }
+    }
+
+    const evenIds = updateLessonDto.subjectInstancesEven ?? [];
+    const oddIds = updateLessonDto.subjectInstancesOdd ?? [];
+    const uniqueSubjectIds = Array.from(new Set([...evenIds, ...oddIds]));
+
+    if (uniqueSubjectIds.length > 0) {
+      const subjects = await this.prismaService.subject.findMany({
+        where: { id: { in: uniqueSubjectIds } },
+        select: { id: true, teacherId: true },
+      });
+
+      if (subjects.length !== uniqueSubjectIds.length) {
+        throw new BadRequestException(
+          'One or more referenced subjects do not exist',
+        );
+      }
+
+      if (
+        actor.role === UserRoleEnum.TEACHER &&
+        subjects.some((subject) => subject.teacherId !== actor.id)
+      ) {
+        throw new ForbiddenException(
+          'Teachers can only assign their own subjects',
+        );
+      }
+    }
+
+    const sortedEven = [...evenIds].sort();
+    const sortedOdd = [...oddIds].sort();
+    const isPermanent =
+      sortedEven.length > 0 &&
+      sortedEven.length === sortedOdd.length &&
+      sortedEven.every((id, index) => id === sortedOdd[index]);
 
     return this.prismaService.$transaction(async (prisma) => {
       await prisma.subjectInstance.deleteMany({
@@ -91,39 +150,31 @@ export class LessonService {
         },
       });
 
-      const isPermanent =
-        JSON.stringify(updateLessonDto.subjectInstancesEven) ===
-        JSON.stringify(updateLessonDto.subjectInstancesOdd);
-
-      if (
-        updateLessonDto.subjectInstancesEven &&
-        updateLessonDto.subjectInstancesEven.length > 0
-      ) {
-        const evenInstances = updateLessonDto.subjectInstancesEven.map(
-          (subjectId) => ({
-            subjectId,
-            isPermanent,
-            lessonEvenId: lessonId,
-          }),
-        );
+      if (evenIds.length > 0) {
+        const evenInstances = evenIds.map((subjectId) => ({
+          subjectId,
+          isPermanent,
+          lessonEvenId: lessonId,
+        }));
         await prisma.subjectInstance.createMany({ data: evenInstances });
       }
 
-      if (
-        updateLessonDto.subjectInstancesOdd &&
-        updateLessonDto.subjectInstancesOdd.length > 0
-      ) {
-        const oddInstances = updateLessonDto.subjectInstancesOdd.map(
-          (subjectId) => ({
-            subjectId,
-            isPermanent,
-            lessonOddId: lessonId,
-          }),
-        );
+      if (oddIds.length > 0) {
+        const oddInstances = oddIds.map((subjectId) => ({
+          subjectId,
+          isPermanent,
+          lessonOddId: lessonId,
+        }));
         await prisma.subjectInstance.createMany({ data: oddInstances });
       }
 
-      return this.getLessonWithSubjects(lessonId);
+      return prisma.lesson.findUnique({
+        where: { id: lessonId },
+        include: {
+          evenWeek: true,
+          oddWeek: true,
+        },
+      });
     });
   }
 
@@ -137,7 +188,34 @@ export class LessonService {
     });
   }
 
-  public async remove(lessonId: string) {
+  public async remove(lessonId: string, actor: Pick<User, 'id' | 'role'>) {
+    const existingLesson = await this.prismaService.lesson.findUnique({
+      where: { id: lessonId },
+      include: {
+        evenWeek: { include: { subject: true } },
+        oddWeek: { include: { subject: true } },
+      },
+    });
+
+    if (!existingLesson) {
+      throw new NotFoundException('Lesson not found');
+    }
+
+    if (actor.role === UserRoleEnum.TEACHER) {
+      const existingInstances = [
+        ...existingLesson.evenWeek,
+        ...existingLesson.oddWeek,
+      ];
+      const hasForeignInstance = existingInstances.some(
+        (instance) => instance.subject.teacherId !== actor.id,
+      );
+      if (hasForeignInstance) {
+        throw new ForbiddenException(
+          'Teachers can only clear lessons containing their own subjects',
+        );
+      }
+    }
+
     await this.prismaService.subjectInstance.deleteMany({
       where: {
         OR: [{ lessonEvenId: lessonId }, { lessonOddId: lessonId }],

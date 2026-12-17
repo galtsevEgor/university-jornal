@@ -45,11 +45,9 @@ export class GroupService {
     return { ...group, schedule };
   }
 
-  public async delete(name: string) {
+  public async delete(id: string) {
     const group = await this.prismaService.group.delete({
-      where: {
-        name,
-      },
+      where: { id },
     });
 
     return group;
@@ -103,7 +101,14 @@ export class GroupService {
     const group = await this.prismaService.group.findUnique({
       where: { id },
       include: {
-        students: true,
+        students: {
+          select: {
+            id: true,
+            displayName: true,
+            picture: true,
+            role: true,
+          },
+        },
         schedule: true,
       },
     });

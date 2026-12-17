@@ -2,6 +2,7 @@ import {
   IsEmail,
   IsEnum,
   IsNotEmpty,
+  IsOptional,
   IsString,
   MinLength,
   Validate,
@@ -19,9 +20,9 @@ export class RegisterDto {
   @IsNotEmpty({ message: 'Email обязателен для заполнения.' })
   email: string;
 
-  @IsNotEmpty({ message: 'Роль обязательна.' })
+  @IsOptional()
   @IsEnum(UserRoleEnum)
-  role: UserRoleEnum;
+  role?: UserRoleEnum;
 
   @IsString({ message: 'Пароль должен быть строкой.' })
   @IsNotEmpty({ message: 'Пароль обязателен для заполнения.' })

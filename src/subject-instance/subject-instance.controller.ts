@@ -8,8 +8,9 @@ import {
   Delete,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
-import { UserRoleEnum } from 'prisma/__generated__';
+import { User, UserRoleEnum } from 'prisma/__generated__';
 import { Authorization } from 'src/auth/decorators/auth.decorator';
+import { Authorizated } from 'src/auth/decorators/authorizated.decorator';
 import { SubjectInstanceService } from './subject-instance.service';
 import { CreateSubjectInstanceDto } from './dto/create-subject-instance.dto';
 import { UpdateSubjectInstanceDto } from './dto/update-subject-instance.dto';
@@ -28,8 +29,8 @@ export class SubjectInstanceController {
     UserRoleEnum.MODERATOR,
     UserRoleEnum.TEACHER,
   )
-  create(@Body() dto: CreateSubjectInstanceDto) {
-    return this.subjectInstanceService.create(dto);
+  create(@Body() dto: CreateSubjectInstanceDto, @Authorizated() user: User) {
+    return this.subjectInstanceService.create(dto, user);
   }
 
   @Get('')
@@ -50,8 +51,12 @@ export class SubjectInstanceController {
     UserRoleEnum.MODERATOR,
     UserRoleEnum.TEACHER,
   )
-  update(@Param('id') id: string, @Body() dto: UpdateSubjectInstanceDto) {
-    return this.subjectInstanceService.update(id, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateSubjectInstanceDto,
+    @Authorizated() user: User,
+  ) {
+    return this.subjectInstanceService.update(id, dto, user);
   }
 
   @Delete(':id')
@@ -60,7 +65,7 @@ export class SubjectInstanceController {
     UserRoleEnum.MODERATOR,
     UserRoleEnum.TEACHER,
   )
-  remove(@Param('id') id: string) {
-    return this.subjectInstanceService.remove(id);
+  remove(@Param('id') id: string, @Authorizated() user: User) {
+    return this.subjectInstanceService.remove(id, user);
   }
 }

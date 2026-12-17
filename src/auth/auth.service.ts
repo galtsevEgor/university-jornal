@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -7,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { RegisterDto } from './dto/register.dto';
 import { UserService } from 'src/user/user.service';
-import { AuthMethodEnum, User } from 'prisma/__generated__';
+import { AuthMethodEnum, User, UserRoleEnum } from 'prisma/__generated__';
 import { Request, Response } from 'express';
 import { LoginDto } from './dto/login.dto';
 import { verify } from 'argon2';
@@ -21,6 +22,12 @@ export class AuthService {
   ) {}
 
   public async register(req: Request, dto: RegisterDto) {
+    if (dto.role && dto.role !== UserRoleEnum.STUDENT) {
+      throw new ForbiddenException(
+        'Self-registration is restricted to STUDENT role',
+      );
+    }
+
     const isExist = await this.userService.findByEmail(dto.email);
 
     if (isExist) {
@@ -31,7 +38,7 @@ export class AuthService {
       dto.email,
       dto.password,
       dto.name,
-      dto.role,
+      UserRoleEnum.STUDENT,
       '',
       AuthMethodEnum.CREDENTIALS,
       false,

@@ -36,18 +36,18 @@
 
 | Module | Endpoints | Access Policy | Notes |
 | --- | --- | --- | --- |
-| `auth` | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout` | Public | Creates/verifies credential users and manages Redis session cookies |
+| `auth` | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout` | Public | Self-registration is restricted to `STUDENT` (privileged roles rejected with `403`); manages Redis session cookies |
 | `users` | `GET /users` | `ADMIN`, `MODERATOR` | Lists users with password hashes excluded |
-| `group` | `GET /group`, `GET /group/:id` | Authenticated | Reads student groups and associated schedule data |
+| `group` | `GET /group`, `GET /group/:id` | Authenticated | Reads student groups and schedule data; `students` projection omits emails, password hashes and account settings |
 | `group` | `POST /group`, `PATCH /group/:id`, `DELETE /group/:id` | `ADMIN`, `MODERATOR` | Creates, updates or removes student groups |
 | `schedule` | `GET /schedule/:id` | Authenticated | Retrieves schedule details by identifier |
 | `day-of-week` | `GET /day-of-week/day/:id`, `GET /day-of-week/:scheduleId` | Authenticated | Reads daily timetable buckets for a schedule |
-| `lesson` | `GET /lesson/day/:dayId`, `GET /lesson/:lessonId` | Authenticated | Reads ordered lesson slots |
-| `lesson` | `PUT /lesson/:lessonId`, `DELETE /lesson/:lessonId` | `ADMIN`, `MODERATOR`, `TEACHER` | Updates or clears ordered lesson slots |
+| `lesson` | `GET /lesson/day/:dayId`, `GET /lesson/group/:groupId`, `GET /lesson/:lessonId` | Authenticated | Reads a day, a group timetable, or one lesson by ID |
+| `lesson` | `PUT /lesson/:lessonId`, `DELETE /lesson/:lessonId` | `ADMIN`, `MODERATOR`, `TEACHER` (own subjects only) | Validates referenced subject IDs; `TEACHER` can only assign/modify/clear lessons containing their own subjects |
 | `subject` | `GET /subject`, `GET /subject/:id` | Authenticated | Reads subjects (`LECTURE`, `LAB`, `PRACTICE`) |
-| `subject` | `POST /subject`, `PATCH /subject/:id`, `DELETE /subject/:id` | `ADMIN`, `MODERATOR` | Creates, updates or deletes subjects |
+| `subject` | `POST /subject`, `PATCH /subject/:id`, `DELETE /subject/:id` | `ADMIN`, `MODERATOR` | Creates, updates or deletes subjects; validates `teacherId` has role `TEACHER` on both create and update |
 | `subject-instance` | `GET /subject-instance`, `GET /subject-instance/:id` | Authenticated | Reads alternating even/odd week lesson assignments |
-| `subject-instance` | `POST /subject-instance`, `PATCH /subject-instance/:id`, `DELETE /subject-instance/:id` | `ADMIN`, `MODERATOR`, `TEACHER` | Manages alternating even/odd week lesson assignments |
+| `subject-instance` | `POST /subject-instance`, `PATCH /subject-instance/:id`, `DELETE /subject-instance/:id` | `ADMIN`, `MODERATOR`, `TEACHER` (own subjects only) | Requires at least one linked lesson slot (`lessonEvenId`/`lessonOddId`); `TEACHER` restricted to owned subjects |
 
 ---
 
@@ -73,13 +73,30 @@ npm run start:dev
 
 Once running, OpenAPI / Swagger docs are available at `http://localhost:<APPLICATION_PORT>/docs`.
 
-Additional verification scripts from `package.json`:
+Additional verification scripts (matching `.github/workflows/ci.yml`):
 
 ```sh
-npm run prisma:generate
+npm ci
+npx prisma generate
 npm run lint:check
 npm test
 npm run build
 ```
 
+Target a single access-control integration suite:
+
+```sh
+npx jest src/schedule/schedule-access.spec.ts
+```
+
 > Default infrastructure containers in `docker-compose.yml` bind PostgreSQL on `5433` (mapped to container `5432`) and Redis on `6379`. Update `ALLOWED_ORIGIN` and secret values in `.env` before non-local deployment.
+
+---
+
+## Verification Scope & Known Limitations
+
+- **Test boundary:** Unit and HTTP integration suites (`src/auth/guard/*.spec.ts`, `src/auth/rbac.spec.ts`, `src/schedule/schedule-access.spec.ts`) exercise real NestJS controllers, services, DTO validation pipes, and RBAC guards over mocked `PrismaService` and in-memory session middleware. Live PostgreSQL/Redis persistence is not exercised in CI, and `npm run test:e2e` has no `./test/jest-e2e.json` config in this repository.
+- **Role provisioning:** Public `POST /auth/register` only creates `STUDENT` accounts; `TEACHER`, `MODERATOR`, and `ADMIN` accounts must be seeded or promoted out-of-band because no admin role-assignment endpoint exists yet.
+- **Cross-group read access:** Authenticated read endpoints (`group`, `schedule`, `day-of-week`, `lesson`, `subject`, `subject-instance`) are intentionally open to any logged-in user (no per-group tenant isolation for students).
+- **Route changes for existing clients.** Use `GET /lesson/group/:groupId` for group queries. `GET /lesson/:lessonId` now returns a single lesson. Pass a group ID to `DELETE /group/:id`.
+- **Limitations.** `Account` and `Token` Prisma models have no active OAuth/2FA/verification controllers yet.

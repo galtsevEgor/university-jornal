@@ -1,4 +1,8 @@
-import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import {
+  ExecutionContext,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { AuthGuard } from './auth.guard';
 import { UserService } from 'src/user/user.service';
 
@@ -38,6 +42,19 @@ describe('AuthGuard', () => {
 
     await expect(
       guard.canActivate(createContext({ session: { userId: 'u-1' } })),
+    ).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('converts NotFoundException from UserService into UnauthorizedException for stale sessions', async () => {
+    const userService = {
+      findById: jest
+        .fn()
+        .mockRejectedValue(new NotFoundException('User not found')),
+    } as unknown as UserService;
+    const guard = new AuthGuard(userService);
+
+    await expect(
+      guard.canActivate(createContext({ session: { userId: 'deleted-user' } })),
     ).rejects.toThrow(UnauthorizedException);
   });
 
