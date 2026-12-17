@@ -12,6 +12,23 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: scheduling_test
+        ports: ['15432:5432']
+        options: >-
+          --health-cmd "pg_isready -U test -d scheduling_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['16379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,3 +40,7 @@ jobs:
       - run: npm run lint:check
       - run: npm test
       - run: npm run build
+      - run: npx prisma migrate deploy
+        env:
+          POSTGRES_URI: postgresql://test:test@127.0.0.1:15432/scheduling_test
+      - run: npm run test:e2e
